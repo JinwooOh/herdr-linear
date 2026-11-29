@@ -1046,8 +1046,14 @@ fn open_in_linear_runs_in_background_and_reports_the_outcome() {
         Ok(job)
     });
     assert_eq!(opened.as_deref(), Some("https://linear.app/test"));
-    // A second press while the first is running starts nothing.
+    assert_eq!(app.status.as_deref(), Some("Opening in Linear…"));
+    // A second press while the first is running starts nothing and says so.
     app.open_in_linear_with(|_| panic!("only one open runs at a time"));
+    assert_eq!(
+        app.status.as_deref(),
+        Some("Already opening an issue in Linear.")
+    );
+    assert!(app.pending_open.is_some());
     sender.send(Ok(())).unwrap();
     app.poll_background();
     assert_eq!(app.status.as_deref(), Some("Opened HL-1 in Linear"));
