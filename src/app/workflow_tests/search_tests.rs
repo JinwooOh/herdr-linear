@@ -183,3 +183,92 @@ fn the_search_query_is_shown_safely() {
     let text = render(&mut app);
     assert!(text.contains("/a<U+202E>b"), "{text}");
 }
+
+#[test]
+fn enter_and_o_act_on_the_selected_issue_of_the_filtered_list() {
+    let mut app = app();
+    let mut a = named("a", "HL-12", "Fix the Tab bar");
+    a.url = "https://linear.app/t/issue/HL-12".into();
+    let mut b = named("b", "HL-34", "Search the list");
+    b.url = "https://linear.app/t/issue/HL-34".into();
+    app.accounts[0].list.apply_snapshot(vec![a, b]);
+    app.poll_background();
+    // "b" is second in the full list but first in the filtered one.
+    type_query(&mut app, "search");
+    app.on_key(KeyCode::Enter);
+    app.on_key(KeyCode::Enter);
+    assert_eq!(
+        app.status.as_deref(),
+        Some("HL-34 has no linked pull request")
+    );
+    let mut opened = None;
+    app.open_in_linear_with(|url| {
+        opened = Some(url);
+        Err("not opened in tests".into())
+    });
+    assert_eq!(opened.as_deref(), Some("https://linear.app/t/issue/HL-34"));
+}
+
+#[test]
+fn j_k_and_g_move_within_the_filtered_all_accounts_queue() {
+    let mut app = app();
+    two_issues(&mut app);
+    app.accounts[1].list.apply_snapshot(vec![
+        named("c", "HL-56", "Search the queue"),
+        named("d", "HL-78", "Other"),
+    ]);
+    app.on_key(KeyCode::Char('a'));
+    app.poll_background();
+    type_query(&mut app, "search");
+    app.on_key(KeyCode::Enter);
+    let selected = |app: &mut App| {
+        render(app);
+        app.selected().unwrap().1.id.clone()
+    };
+    let first = selected(&mut app);
+    app.on_key(KeyCode::Char('j'));
+    let second = selected(&mut app);
+    assert_ne!(first, second);
+    assert!(["b", "c"].contains(&first.as_str()) && ["b", "c"].contains(&second.as_str()));
+    // Past the end stays on the last match instead of reaching a hidden issue.
+    app.on_key(KeyCode::Char('j'));
+    assert_eq!(selected(&mut app), second);
+    app.on_key(KeyCode::Char('g'));
+    assert_eq!(selected(&mut app), first);
+    app.on_key(KeyCode::Char('k'));
+    assert_eq!(selected(&mut app), first);
+}
+
+#[test]
+fn ctrl_c_quits_while_typing() {
+    use ratatui::crossterm::event::{KeyEvent, KeyModifiers};
+    let mut app = app();
+    type_query(&mut app, "x");
+    app.on_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::NONE));
+    assert!(!app.quit);
+    assert_eq!(app.search.as_ref().unwrap().query, "xc");
+    app.on_event(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
+    assert!(app.quit);
+}
+
+#[test]
+fn esc_in_a_picker_closes_the_picker_and_keeps_the_search() {
+    let mut app = app();
+    two_issues(&mut app);
+    type_query(&mut app, "tab");
+    app.on_key(KeyCode::Enter);
+    picker(&mut app);
+    app.on_key(KeyCode::Esc);
+    assert!(matches!(app.view, View::Issues));
+    assert_eq!(app.search.as_ref().unwrap().query, "tab");
+    assert!(!app.quit);
+}
+
+#[test]
+fn an_empty_search_over_no_issues_shows_the_scope_message() {
+    let mut app = app();
+    app.on_key(KeyCode::Char('/'));
+    let text = render(&mut app);
+    assert!(!text.contains("No issues match."), "{text}");
+    assert!(text.contains("No open issues assigned to you"), "{text}");
+}

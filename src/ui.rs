@@ -176,7 +176,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             lines.extend(detail_lines(issue));
             lines
         }
-        None if app.search.is_some() => vec![Line::from("No issues match.")],
+        // An empty query matches every issue, so nothing selected means nothing loaded.
+        None if app.search.as_ref().is_some_and(|s| !s.query.is_empty()) => {
+            vec![Line::from("No issues match.")]
+        }
         None => vec![Line::from(match app.scope {
             IssueScope::Assigned => "No open issues assigned to you (or still loading).",
             IssueScope::Team => "No open Team issues (or still loading).",
