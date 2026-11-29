@@ -1024,3 +1024,48 @@ fn assignee_names_are_sanitized_like_titles() {
         "detail: {text}"
     );
 }
+#[test]
+fn open_in_linear_refuses_a_non_linear_url_without_opening() {
+    let mut app = app();
+    let mut bad = issue("a", false);
+    bad.url = "file:///etc/passwd".into();
+    app.accounts[0].list.apply_snapshot(vec![bad]);
+    app.open_in_linear_with(|_| panic!("a refused URL must not be opened"));
+    assert!(app.pending_open.is_none());
+    assert!(app.status.as_deref().unwrap().contains("not a Linear issue URL"));
+}
+#[test]
+fn open_in_linear_runs_in_background_and_reports_the_outcome() {
+    let mut app = app();
+    app.accounts[0].list.apply_snapshot(vec![issue("a", false)]);
+    let (sender, job) = Job::channel();
+    let mut opened = None;
+    app.open_in_linear_with(|url| {
+        opened = Some(url);
+        Ok(job)
+    });
+    assert_eq!(opened.as_deref(), Some("https://linear.app/test"));
+    // A second press while the first is running starts nothing.
+    app.open_in_linear_with(|_| panic!("only one open runs at a time"));
+    sender.send(Ok(())).unwrap();
+    app.poll_background();
+    assert_eq!(app.status.as_deref(), Some("Opened HL-1 in Linear"));
+    assert!(app.pending_open.is_none());
+
+    let (sender, job) = Job::channel();
+    app.open_in_linear_with(|_| Ok(job));
+    sender
+        .send(Err("open could not launch the browser".into()))
+        .unwrap();
+    app.poll_background();
+    assert_eq!(
+        app.status.as_deref(),
+        Some("HL-1: open could not launch the browser")
+    );
+}
+#[test]
+fn open_in_linear_without_a_selected_issue_does_nothing() {
+    let mut app = app();
+    app.open_in_linear_with(|_| panic!("nothing is selected"));
+    assert!(app.status.is_none() && app.pending_open.is_none());
+}

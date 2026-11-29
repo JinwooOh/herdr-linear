@@ -237,3 +237,21 @@ fn team_issues_query_reads_team_members_or_assignee_and_excludes_closed_states()
     assert!(query.contains("assignee{idnamedisplayNameisMe}"), "{query}");
     assert!(query.contains("pageInfo{hasNextPageendCursor}"), "{query}");
 }
+#[test]
+fn issue_url_accepts_only_linear_https_urls() {
+    let url = "https://linear.app/team/issue/HL-40/open-the-selected-issue";
+    assert_eq!(issue_url(url).unwrap(), url);
+    for url in [
+        "",
+        "https://linear.app/",
+        "http://linear.app/team/issue/HL-40",
+        "https://linear.app.evil.com/x",
+        "https://evil.com/https://linear.app/x",
+        "file:///etc/passwd",
+        "-a Terminal",
+        "https://linear.app/x y",
+        "https://linear.app/x?next=evil",
+    ] {
+        assert!(issue_url(url).is_err(), "{url}");
+    }
+}
