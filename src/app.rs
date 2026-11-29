@@ -28,6 +28,15 @@ pub enum View {
     StatePicker(StatePicker),
 }
 
+/// A local search of the loaded issues. One search applies to every Account tab and the
+/// All-accounts queue.
+#[derive(Default)]
+pub struct Search {
+    pub query: String,
+    /// Whether keys type into the query instead of acting on the list.
+    pub editing: bool,
+}
+
 pub struct PrPicker {
     pub title: String,
     pub options: Vec<linear::Attachment>,
@@ -172,6 +181,7 @@ pub struct App {
     /// accounts.len() selects the All-accounts queue instead of an Account tab.
     pub active: usize,
     pub scope: IssueScope,
+    pub search: Option<Search>,
     pub status: Option<String>,
     pub view: View,
     pub queue: Vec<(usize, usize)>,
@@ -202,6 +212,7 @@ impl App {
             accounts: configs.into_iter().map(Account::new).collect(),
             active: 0,
             scope: IssueScope::default(),
+            search: None,
             status: None,
             view: View::Issues,
             queue: Vec::new(),
@@ -253,7 +264,7 @@ impl App {
             .accounts
             .iter()
             .enumerate()
-            .flat_map(|(a, account)| (0..account.list.issues.len()).map(move |i| (a, i)))
+            .flat_map(|(a, account)| account.list.shown.iter().map(move |&i| (a, i)))
             .collect();
         self.queue.sort_by(|&(a, i), &(b, j)| {
             let x = &self.accounts[a].list.issues[i];
@@ -410,6 +421,10 @@ impl App {
             self.open_merge_picker();
             return;
         }
+        if self.search.as_ref().is_some_and(|search| search.editing) {
+            self.search_key(code);
+            return;
+        }
         if let View::Review(review) = &mut self.view {
             match code {
                 KeyCode::Esc | KeyCode::Char('q') | KeyCode::Backspace => self.view = View::Issues,
@@ -426,6 +441,14 @@ impl App {
             return;
         }
         match code {
+            KeyCode::Esc if self.search.is_some() => self.set_search(None),
+            KeyCode::Char('/') => {
+                let query = self.search.take().map(|s| s.query).unwrap_or_default();
+                self.set_search(Some(Search {
+                    query,
+                    editing: true,
+                }));
+            }
             KeyCode::Char('q') | KeyCode::Esc => self.request_quit(),
             KeyCode::Char('j') | KeyCode::Down => self.list_mut().select_next(),
             KeyCode::Char('k') | KeyCode::Up => self.list_mut().select_previous(),
@@ -463,13 +486,56 @@ impl App {
         }
     }
 
+    /// Keys typed while the search prompt is open.
+    fn search_key(&mut self, code: KeyCode) {
+        let Some(search) = self.search.take() else {
+            return;
+        };
+        let mut query = search.query;
+        match code {
+            KeyCode::Esc => return self.set_search(None),
+            KeyCode::Enter if query.is_empty() => return self.set_search(None),
+            KeyCode::Enter => {
+                self.search = Some(Search {
+                    query,
+                    editing: false,
+                });
+                return;
+            }
+            KeyCode::Backspace => {
+                query.pop();
+            }
+            KeyCode::Char(c) => query.push(c),
+            _ => {}
+        }
+        self.set_search(Some(Search {
+            query,
+            editing: true,
+        }));
+    }
+
+    /// Applies `search` to every list. A selected issue that no longer matches gives way to
+    /// the first match.
+    fn set_search(&mut self, search: Option<Search>) {
+        let query = search.as_ref().map_or("", |s| s.query.as_str()).to_string();
+        self.search = search;
+        let selected = self.queue_selected();
+        for account in &mut self.accounts {
+            account.list.set_query(&query);
+        }
+        self.queue_list.select(Some(0));
+        self.rebuild_queue(selected);
+    }
+
     fn toggle_scope(&mut self) {
         // Hidden lists can change while hidden, so restore the selection by Account + issue ID.
         let selected = self.queue_selected();
         let shown = std::mem::replace(&mut self.hidden_queue_selected, selected);
         self.scope = self.scope.toggled();
+        let query = self.search.as_ref().map_or("", |s| s.query.as_str());
         for account in &mut self.accounts {
             account.show(self.scope);
+            account.list.set_query(query);
         }
         std::mem::swap(&mut self.queue_list, &mut self.hidden_queue_list);
         self.rebuild_queue(shown);
