@@ -128,6 +128,13 @@ impl Issue {
         )
     }
 
+    /// Whether the identifier or title contains `query`, which must be lowercase.
+    pub fn matches(&self, query: &str) -> bool {
+        query.is_empty()
+            || self.identifier.to_lowercase().contains(query)
+            || self.title.to_lowercase().contains(query)
+    }
+
     pub fn pull_requests(&self) -> impl Iterator<Item = &Attachment> {
         self.attachments
             .nodes

@@ -31,6 +31,8 @@ Changed files on the left and the selected file's diff on the right.
 - PR picker when an issue has several Linked PRs
 - Background PR diffs, file navigation, vertical and horizontal scrolling
 - Full-file view with syntax highlighting, fetched at the PR's pinned head commit
+- Local search (`/`) of the loaded issues by identifier or title, across every Account tab
+  and the All-accounts queue
 - Open the selected issue in Linear (`o`); only `https://linear.app/` URLs are opened
 - Team-specific Linear state picker and background state changes
 - PR readiness (checks, review decision, conflicts) and optional, explicitly confirmed merging
@@ -150,10 +152,17 @@ Restart existing panes after rebuilding; they don't hot-reload the binary.
 | `Enter` | Open a Linked PR in the PR view; choose one if there are several |
 | `s` | Pick a new issue state for its team |
 | `o` | Open the issue in Linear in the default browser (macOS `open`) |
+| `/` | Search: type to narrow the list by identifier or title; `Enter` keeps it, `Esc` clears it |
 | `t` | Toggle the Issue scope between Assigned issues and Team issues |
 | `r` | Refresh the current Issue scope of this Account, or of all Accounts in the All-accounts queue |
 | `q`, `Esc` | Quit (`Esc` first cancels a pending PR load) |
 | `Ctrl+C` | Quit from any view (waits while a submitted merge is being verified) |
+
+Search is local: it filters the issues already loaded in the current Issue scope and does not
+query Linear. Case does not matter. While typing, every key goes to the query (`Ctrl+C` still
+quits). With a kept search, the list's bottom border shows `/query`, Account tabs show
+`matches/total`, and `Esc` clears the search instead of quitting. Refresh, polling, Account tab
+changes, and `t` keep the search; it is not saved between launches.
 
 PR and state pickers: `j/k` or arrows to select, `Enter` to open/apply, `Esc` or `q` to cancel.
 States are listed in workflow order (backlog → started → done → canceled), with the current state

@@ -4,6 +4,7 @@ use serde_json::json;
 mod merge_tests;
 mod refresh_tests;
 mod scope_tests;
+mod search_tests;
 
 fn issue(id: &str, review: bool) -> linear::Issue {
     serde_json::from_value(json!({"id":id,"identifier":"HL-1","title":id,"url":"https://linear.app/test","priority":0,"branchName":"test","updatedAt":"2026-01-01T00:00:00Z","team":{"id":"team"},"state":{"id":"s","name":if review {"In Review"} else {"Todo"},"type":"started"},"attachments":{"nodes":[]}})).unwrap()

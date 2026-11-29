@@ -147,13 +147,20 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     } else {
         app.accounts[app.active]
             .list
-            .issues
-            .iter()
+            .shown_issues()
             .map(|i| ListItem::new(list_row(i, None, row_width)))
             .collect()
     };
+    let mut block = Block::bordered().title(title);
+    if let Some(search) = &app.search {
+        let cursor = if search.editing { "▏" } else { "" };
+        block = block.title_bottom(Line::styled(
+            format!(" /{}{cursor} ", crate::display::safe(&search.query)),
+            Style::new().fg(Color::Yellow),
+        ));
+    }
     let list = List::new(items)
-        .block(Block::bordered().title(title))
+        .block(block)
         .highlight_style(Style::new().add_modifier(Modifier::REVERSED));
     if all {
         frame.render_stateful_widget(list, left, &mut app.queue_list);
@@ -168,6 +175,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             ))];
             lines.extend(detail_lines(issue));
             lines
+        }
+        // An empty query matches every issue, so nothing selected means nothing loaded.
+        None if app.search.as_ref().is_some_and(|s| !s.query.is_empty()) => {
+            vec![Line::from("No issues match.")]
         }
         None => vec![Line::from(match app.scope {
             IssueScope::Assigned => "No open issues assigned to you (or still loading).",
@@ -185,7 +196,13 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     } else {
         ""
     };
-    let hint = format!("{activity}\n{messages}\nj/k move  g/G ends  tab/1-9 Account  a all  t scope\nenter PR  s state  o open in Linear  r refresh  q/Esc quit  Ctrl+C quit");
+    let hint = match &app.search {
+        Some(search) if search.editing => format!(
+            "{activity}\n{messages}\nsearch: type to filter by identifier or title\nenter keep  backspace delete  esc clear  Ctrl+C quit"
+        ),
+        Some(_) => format!("{activity}\n{messages}\nj/k move  g/G ends  tab/1-9 Account  a all  t scope  / edit search\nenter PR  s state  o open in Linear  r refresh  esc clear search  q quit"),
+        None => format!("{activity}\n{messages}\nj/k move  g/G ends  tab/1-9 Account  a all  t scope  / search\nenter PR  s state  o open in Linear  r refresh  q/Esc quit  Ctrl+C quit"),
+    };
     frame.render_widget(
         Paragraph::new(crate::display::safe(&hint)).style(Style::new().fg(Color::DarkGray)),
         footer,
@@ -332,10 +349,14 @@ fn account_tabs(app: &App) -> Line<'static> {
         } else {
             ""
         };
+        let count = if app.search.is_some() {
+            format!("{}/{}", account.list.shown.len(), account.list.issues.len())
+        } else {
+            account.list.issues.len().to_string()
+        };
         let label = format!(
-            "{} ({}){}",
+            "{} ({count}){}",
             crate::display::safe(&account.name),
-            account.list.issues.len(),
             marker
         );
         let style = if index == app.active {
