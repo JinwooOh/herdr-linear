@@ -31,6 +31,7 @@ Changed files on the left and the selected file's diff on the right.
 - PR picker when an issue has several Linked PRs
 - Background PR diffs, file navigation, vertical and horizontal scrolling
 - Full-file view with syntax highlighting, fetched at the PR's pinned head commit
+- Open the selected issue in Linear (`o`); only `https://linear.app/` URLs are opened
 - Team-specific Linear state picker and background state changes
 - PR readiness (checks, review decision, conflicts) and optional, explicitly confirmed merging
 
@@ -148,6 +149,7 @@ Restart existing panes after rebuilding; they don't hot-reload the binary.
 | `a` | Open the All-accounts queue |
 | `Enter` | Open a Linked PR in the PR view; choose one if there are several |
 | `s` | Pick a new issue state for its team |
+| `o` | Open the issue in Linear in the default browser (macOS `open`) |
 | `t` | Toggle the Issue scope between Assigned issues and Team issues |
 | `r` | Refresh the current Issue scope of this Account, or of all Accounts in the All-accounts queue |
 | `q`, `Esc` | Quit (`Esc` first cancels a pending PR load) |

@@ -185,7 +185,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     } else {
         ""
     };
-    let hint = format!("{activity}\n{messages}\nj/k move  g/G ends  tab/1-9 Account  a all  t scope\nenter PR  s state  r refresh  q/Esc quit  Ctrl+C quit");
+    let hint = format!("{activity}\n{messages}\nj/k move  g/G ends  tab/1-9 Account  a all  t scope\nenter PR  s state  o open in Linear  r refresh  q/Esc quit  Ctrl+C quit");
     frame.render_widget(
         Paragraph::new(crate::display::safe(&hint)).style(Style::new().fg(Color::DarkGray)),
         footer,

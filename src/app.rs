@@ -155,6 +155,11 @@ struct PendingMergeCheck {
     job: Option<Job<review::Readiness>>,
 }
 
+struct PendingOpen {
+    identifier: String,
+    job: Job<()>,
+}
+
 struct PendingMutation {
     account: usize,
     issue_id: String,
@@ -181,6 +186,7 @@ pub struct App {
     pending_readiness: Option<PendingReadiness>,
     review_generation: u64,
     pending_mutation: Option<PendingMutation>,
+    pending_open: Option<PendingOpen>,
     pub merge_options: MergeOptions,
     pending_methods: Option<PendingMethods>,
     merge_request: Option<(PrSnapshot, MergeMethod)>,
@@ -207,6 +213,7 @@ impl App {
             pending_readiness: None,
             review_generation: 0,
             pending_mutation: None,
+            pending_open: None,
             merge_options: MergeOptions::default(),
             pending_methods: None,
             merge_request: None,
@@ -305,6 +312,7 @@ impl App {
             }
         }
         self.poll_mutation();
+        self.poll_open();
         self.rebuild_queue(selected);
         self.poll_review();
         self.poll_merge();
@@ -449,6 +457,7 @@ impl App {
             }
             KeyCode::Enter => self.open_review(),
             KeyCode::Char('s') => self.open_states(),
+            KeyCode::Char('o') => self.open_in_linear(),
             KeyCode::Char('t') => self.toggle_scope(),
             _ => {}
         }
@@ -1022,6 +1031,47 @@ impl App {
                 }
             }
         }
+    }
+
+    fn open_in_linear(&mut self) {
+        self.open_in_linear_with(|url| Job::spawn(move || linear::open_in_browser(&url)));
+    }
+
+    /// Opens the selected issue in Linear with `open`, which runs only for a valid Linear URL.
+    fn open_in_linear_with(&mut self, open: impl FnOnce(String) -> Result<Job<()>, String>) {
+        if self.pending_open.is_some() {
+            self.status = Some("Already opening an issue in Linear.".into());
+            return;
+        }
+        let Some((_, issue)) = self.selected() else {
+            return;
+        };
+        let identifier = issue.identifier.clone();
+        let url = match linear::issue_url(&issue.url) {
+            Ok(url) => url.to_string(),
+            Err(error) => {
+                self.status = Some(format!("{identifier}: {error}"));
+                return;
+            }
+        };
+        match open(url) {
+            Ok(job) => {
+                self.pending_open = Some(PendingOpen { identifier, job });
+                self.status = Some("Opening in Linear…".into());
+            }
+            Err(error) => self.status = Some(error),
+        }
+    }
+
+    fn poll_open(&mut self) {
+        let Some(result) = self.pending_open.as_ref().and_then(|p| p.job.poll()) else {
+            return;
+        };
+        let identifier = self.pending_open.take().expect("pending open exists").identifier;
+        self.status = Some(match result {
+            Ok(()) => format!("Opened {identifier} in Linear"),
+            Err(error) => format!("{identifier}: {error}"),
+        });
     }
 
     fn open_states(&mut self) {

@@ -388,5 +388,32 @@ fn updated_state(data: MutationData) -> Result<State> {
         .state)
 }
 
+/// Accept only Linear URLs, so `o` never hands `open` a file path or another scheme.
+pub fn issue_url(url: &str) -> Result<&str> {
+    let valid = url.strip_prefix("https://linear.app/").is_some_and(|path| {
+        !path.is_empty()
+            && path
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_./".contains(&b))
+    });
+    if !valid {
+        bail!("not a Linear issue URL; nothing opened");
+    }
+    Ok(url)
+}
+
+/// Opens a Linear issue URL in the default browser with macOS `open`.
+pub fn open_in_browser(url: &str) -> Result<()> {
+    let output = crate::process::run(
+        std::process::Command::new("open").arg(issue_url(url)?),
+        Duration::from_secs(10),
+    )
+    .context("could not run open")?;
+    if !output.status.success() {
+        bail!("open could not launch the browser");
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests;
