@@ -8,7 +8,10 @@ license = "MIT"
 
 [dependencies]
 anyhow = "1"
-ratatui = "0.30.1"
+# Parses issue descriptions, which Linear returns as markdown, for the Detail pane.
+pulldown-cmark = { version = "0.13", default-features = false }
+# `unstable-rendered-line-info` gives `Paragraph::line_count`, which bounds Detail pane scrolling.
+ratatui = { version = "0.30.1", features = ["unstable-rendered-line-info"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 syntect = { version = "5", default-features = false, features = ["default-fancy"] }

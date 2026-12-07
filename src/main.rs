@@ -4,6 +4,7 @@ mod display;
 mod github;
 mod launch;
 mod linear;
+mod markdown;
 mod merge;
 mod process;
 mod review;

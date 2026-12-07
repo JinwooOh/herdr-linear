@@ -1076,3 +1076,54 @@ fn open_in_linear_without_a_selected_issue_does_nothing() {
     app.open_in_linear_with(|_| panic!("nothing is selected"));
     assert!(app.status.is_none() && app.pending_open.is_none());
 }
+
+#[test]
+fn detail_pane_shows_the_description_and_scrolls_to_its_end() {
+    let body: String = (1..=60).map(|n| format!("line-{n:02}\n")).collect();
+    let described = |id: &str| {
+        let mut issue = issue(id, false);
+        issue.description = Some(body.clone());
+        issue
+    };
+    let mut app = app();
+    app.accounts[0]
+        .list
+        .apply_snapshot(vec![described("one"), described("two")]);
+    app.poll_background();
+    let draw = |app: &mut App| {
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+        terminal.draw(|f| ui::draw(f, app)).unwrap();
+        let buffer = terminal.backend().buffer();
+        buffer
+            .content
+            .iter()
+            .map(|c| c.symbol())
+            .collect::<String>()
+    };
+
+    let text = draw(&mut app);
+    assert!(text.contains("Description"));
+    assert!(text.contains("line-01"));
+    assert!(!text.contains("line-60"));
+    assert!(text.contains("d more ↓"));
+
+    // Scrolling stops at the last line, so one `u` always moves back up.
+    for _ in 0..20 {
+        app.on_key(KeyCode::Char('d'));
+    }
+    let text = draw(&mut app);
+    assert!(text.contains("line-60"));
+    assert!(!text.contains("d more ↓"));
+    let bottom = app.detail_scroll;
+    app.on_key(KeyCode::Char('u'));
+    let text = draw(&mut app);
+    assert!(app.detail_scroll < bottom);
+    assert!(!text.contains("line-60"));
+
+    // Another issue starts from the top.
+    app.on_key(KeyCode::Char('j'));
+    let text = draw(&mut app);
+    assert_eq!(app.detail_scroll, 0);
+    assert!(text.contains("State:"));
+}

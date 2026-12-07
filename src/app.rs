@@ -186,6 +186,10 @@ pub struct App {
     pub view: View,
     pub queue: Vec<(usize, usize)>,
     pub queue_list: ListState,
+    /// Lines the Detail pane is scrolled down. Drawing clamps it to the content and resets
+    /// it when `detail_for`, the Account + issue ID it applies to, is no longer selected.
+    pub detail_scroll: u16,
+    pub detail_for: Option<(usize, String)>,
     /// The All-accounts queue selection of the Issue scope not shown: its list state (scroll
     /// and the fallback index) and the selected Account + issue ID.
     hidden_queue_list: ListState,
@@ -217,6 +221,8 @@ impl App {
             view: View::Issues,
             queue: Vec::new(),
             queue_list: ListState::default(),
+            detail_scroll: 0,
+            detail_for: None,
             hidden_queue_list: ListState::default(),
             hidden_queue_selected: None,
             quit: false,
@@ -454,6 +460,12 @@ impl App {
             KeyCode::Char('k') | KeyCode::Up => self.list_mut().select_previous(),
             KeyCode::Char('g') | KeyCode::Home => self.list_mut().select_first(),
             KeyCode::Char('G') | KeyCode::End => self.list_mut().select_last(),
+            KeyCode::Char('d') | KeyCode::PageDown => {
+                self.detail_scroll = self.detail_scroll.saturating_add(HALF_PAGE as u16)
+            }
+            KeyCode::Char('u') | KeyCode::PageUp => {
+                self.detail_scroll = self.detail_scroll.saturating_sub(HALF_PAGE as u16)
+            }
             KeyCode::Char('r') => {
                 let all = self.all_accounts_queue();
                 for (i, account) in self.accounts.iter_mut().enumerate() {
