@@ -24,6 +24,7 @@ Changed files on the left and the selected file's diff on the right.
   **Team issues** (every open issue of your teams, plus your Assigned issues from other teams);
   **In Review** first in both
 - Assignee on every row (`you`, display name, or `Unassigned`) and in the detail pane
+- Issue description in the detail pane, scrollable with `d` / `u`
 - Work/personal Account tabs and an **All-accounts queue**, with Account provenance
 - Background startup, manual refresh, and 60-second polling of the current Issue scope only;
   selection preserved by issue ID in each scope
@@ -145,6 +146,7 @@ Restart existing panes after rebuilding; they don't hot-reload the binary.
 | Key | Action |
 | --- | --- |
 | `j` / `k`, arrows | Move |
+| `d` / `u`, PageDown/PageUp | Scroll the detail pane |
 | `g` / `G` | Top / bottom |
 | `Tab`, `Shift+Tab` | Cycle Account tabs and the All-accounts queue |
 | `1`–`9` | Select an Account tab |

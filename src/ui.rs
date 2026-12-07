@@ -185,12 +185,26 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             IssueScope::Team => "No open Team issues (or still loading).",
         })],
     };
-    frame.render_widget(
-        Paragraph::new(detail)
-            .block(Block::bordered().title(" Detail "))
-            .wrap(Wrap { trim: false }),
-        right,
-    );
+    let shown = app.selected().map(|(a, issue)| (a, issue.id.clone()));
+    if shown != app.detail_for {
+        app.detail_for = shown;
+        app.detail_scroll = 0;
+    }
+    let detail = Paragraph::new(detail).wrap(Wrap { trim: false });
+    // `line_count` wraps to the width inside the borders and counts the two border rows.
+    let overflow = detail
+        .clone()
+        .block(Block::bordered())
+        .line_count(right.width.saturating_sub(2))
+        .saturating_sub(usize::from(right.height));
+    app.detail_scroll = app
+        .detail_scroll
+        .min(u16::try_from(overflow).unwrap_or(u16::MAX));
+    let mut block = Block::bordered().title(" Detail ");
+    if usize::from(app.detail_scroll) < overflow {
+        block = block.title_bottom(Line::from(" d more ↓ ").right_aligned());
+    }
+    frame.render_widget(detail.block(block).scroll((app.detail_scroll, 0)), right);
     let activity = if app.accounts.iter().any(|a| a.list.loading()) {
         "refreshing…"
     } else {
@@ -200,8 +214,8 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         Some(search) if search.editing => format!(
             "{activity}\n{messages}\nsearch: type to filter by identifier or title\nenter keep  backspace delete  esc clear  Ctrl+C quit"
         ),
-        Some(_) => format!("{activity}\n{messages}\nj/k move  g/G ends  tab/1-9 Account  a all  t scope  / edit search\nenter PR  s state  o open in Linear  r refresh  esc clear search  q quit"),
-        None => format!("{activity}\n{messages}\nj/k move  g/G ends  tab/1-9 Account  a all  t scope  / search\nenter PR  s state  o open in Linear  r refresh  q/Esc quit  Ctrl+C quit"),
+        Some(_) => format!("{activity}\n{messages}\nj/k move  g/G ends  tab/1-9 Account  a all  t scope  / edit search  d/u detail\nenter PR  s state  o open in Linear  r refresh  esc clear search  q quit"),
+        None => format!("{activity}\n{messages}\nj/k move  g/G ends  tab/1-9 Account  a all  t scope  / search  d/u detail\nenter PR  s state  o open in Linear  r refresh  q/Esc quit  Ctrl+C quit"),
     };
     frame.render_widget(
         Paragraph::new(crate::display::safe(&hint)).style(Style::new().fg(Color::DarkGray)),
@@ -507,6 +521,12 @@ fn detail_lines(issue: &Issue) -> Vec<Line<'static>> {
             a.source_type.as_deref().unwrap_or("?"),
             a.url
         )));
+    }
+    lines.push(Line::from(""));
+    lines.push(Line::from(Span::styled("Description", bold)));
+    match issue.description.as_deref().map(str::trim_end) {
+        Some(body) if !body.is_empty() => lines.extend(crate::markdown::render(body)),
+        _ => lines.push(Line::from("  none")),
     }
     lines
 }

@@ -14,7 +14,7 @@ macro_rules! issue_page {
         r#"
       pageInfo { hasNextPage endCursor }
       nodes {
-        id identifier title url priority branchName updatedAt
+        id identifier title description url priority branchName updatedAt
         team { id }
         assignee { id name displayName isMe }
         state { id name type }
@@ -63,6 +63,9 @@ pub struct Issue {
     pub id: String,
     pub identifier: String,
     pub title: String,
+    /// The issue body as Linear's markdown; `None` or empty when the issue has none.
+    #[serde(default)]
+    pub description: Option<String>,
     pub url: String,
     pub priority: u8,
     #[serde(default)]
